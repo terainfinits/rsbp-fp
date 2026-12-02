@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# CodeKG: hasil `codekg build` (generate ulang tiap build, jangan di-commit)
+codekg-out/
+
+# Repo contoh yang di-clone sendiri lewat README (bukan bagian repo ini)
+game-2048/
