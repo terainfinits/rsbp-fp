@@ -19,6 +19,7 @@
 <details id="sparql"><summary>Kueri SPARQL</summary>
 <p id="offline">Untuk menjalankan kueri, jalankan <code>codekg serve --root &lt;folder-proyek&gt;</code> lalu buka URL yang ditampilkan.</p>
 <form id="query-form" hidden><label>SPARQL SELECT<textarea id="query" rows="9" spellcheck="false"># Method mana yang membaca atribut matrix, dan di baris berapa?
+# Method mana yang membaca atribut matrix, dan di baris berapa?
 SELECT ?kelas ?method ?atribut ?path ?baris WHERE {
   ?kelas a kg:Class ; kg:declares ?atribut, ?method .
   ?atribut a kg:Attribute ; kg:name "matrix" .
@@ -26,7 +27,7 @@ SELECT ?kelas ?method ?atribut ?path ?baris WHERE {
   ?bukti a kg:ReadSite ; kg:reader ?method ; kg:target ?atribut ;
          kg:path ?path ; kg:line ?baris .
 }
-ORDER BY ?path ?baris</textarea></label><button id="run">Jalankan</button></form>
+ORDER BY ?path ?baris</textarea></label><div style="display:flex;gap:8px"><button id="run">Jalankan</button><button id="cancel" type="button" disabled>Batalkan</button></div></form>
 <p id="query-status" role="status"></p><div id="query-results"></div></details>
 <div class="layout"><section id="canvas" aria-label="Graf berarah"></section><aside><h2 id="heading">Struktur workspace</h2><p id="detail">Pilih simpul untuk melihat tetangga dan relasinya.</p><div id="relations"></div><p id="status"></p></aside></div></main>
 <script id="graph-data" type="application/json">__DATA__</script><script>
@@ -258,19 +259,44 @@ function showQueryResults({head,results}){
 if(__LIVE__){
   $('offline').hidden=true;
   $('query-form').hidden=false;
+  let currentController=null;
   $('query-form').onsubmit=async event=>{
     event.preventDefault();
+    if(currentController)currentController.abort();
+    currentController=new AbortController();
     $('run').disabled=true;
+    $('cancel').disabled=false;
     $('query-results').replaceChildren();
     $('query-status').textContent='Menjalankan kueri…';
     try{
       const response=await fetch('/api/query',{method:'POST',
-        headers:{'Content-Type':'application/sparql-query'},body:$('query').value});
+        headers:{'Content-Type':'application/sparql-query'},body:$('query').value,signal:currentController.signal});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||response.statusText);
       showQueryResults(result);
-    }catch(error){$('query-status').textContent='Kueri gagal: '+error.message;}
-    finally{$('run').disabled=false;}
+    }catch(error){
+      if(error.name==='AbortError'){
+        $('query-status').textContent='Kueri dibatalkan.';
+      }else{
+        $('query-status').textContent='Kueri gagal: '+error.message;
+      }
+    }finally{
+      currentController=null;
+      $('run').disabled=false;
+      $('cancel').disabled=true;
+    }
+  };
+  $('cancel').onclick=async ()=>{
+    if(currentController){
+      currentController.abort();
+      currentController=null;
+    }
+    try{
+      await fetch('/api/cancel',{method:'POST'});
+    }catch(e){}
+    $('query-status').textContent='Kueri dibatalkan.';
+    $('run').disabled=false;
+    $('cancel').disabled=true;
   };
 }
 draw();
