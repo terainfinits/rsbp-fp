@@ -7,7 +7,7 @@ from pathlib import Path
 from pathspec import GitIgnoreSpec
 from rdflib import Literal, RDF
 
-from .model import KG, entity, identifier, new_graph
+from .model import DATA_KINDS, KG, entity, identifier, new_graph
 
 SKIP = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache",
         ".ruff_cache", ".tox", ".nox", "codekg-out"}
@@ -23,6 +23,10 @@ class Scope:
     parent: object = None
     bindings: dict = field(default_factory=lambda: defaultdict(list))
     wildcard: bool = False
+    data: dict = field(default_factory=dict)
+    receiver: str = ""
+    receiver_rebound: bool = False
+    external_names: set = field(default_factory=set)
 
 
 @dataclass(frozen=True)
@@ -68,17 +72,42 @@ class Collector(ast.NodeVisitor):
         self.count = 0
         self.occurrences = defaultdict(int)
         self.conditional = 0
+        self.attribute_stores = []
 
     def bind(self, name, value=None):
+        if name == self.scope.receiver:
+            self.scope.receiver_rebound = True
         self.scope.bindings[name].append(None if self.conditional else value)
+
+    def symbol_key(self, path, fullname):
+        self.occurrences[fullname] += 1
+        occurrence = self.occurrences[fullname]
+        identity = fullname if occurrence == 1 else f"{fullname}#{occurrence}"
+        return identifier("symbol", path, identity)
+
+    def data_symbol(self, owner, name, kind, node):
+        if name in owner.external_names:
+            return
+        if name in owner.data:
+            return owner.data[name]
+        fullname = ".".join(filter(None, [owner.name, name]))
+        if kind == "Constant":
+            key = self.symbol_key(owner.path, fullname)
+        else:
+            key = identifier("data", str(owner.key), name)
+        symbol = Scope(key, kind, owner.path, owner.module, fullname, owner)
+        entity(self.graph, key, kind, owner.path, name,
+               ".".join(filter(None, [owner.module, fullname])), node)
+        self.graph.add((owner.key, KG.declares, key))
+        owner.data[name] = symbol
+        owner.bindings[name].append(symbol)
+        self.count += 1
+        return symbol
 
     def declare(self, name, kind, node):
         outer = self.scope
         fullname = ".".join(filter(None, [outer.name, name]))
-        self.occurrences[fullname] += 1
-        occurrence = self.occurrences[fullname]
-        identity = fullname if occurrence == 1 else f"{fullname}#{occurrence}"
-        key = identifier("symbol", outer.path, identity)
+        key = self.symbol_key(outer.path, fullname)
         inner = Scope(key, kind, outer.path, outer.module, fullname, outer)
         entity(self.graph, key, kind, outer.path, name,
                ".".join(filter(None, [outer.module, fullname])), node)
@@ -104,9 +133,15 @@ class Collector(ast.NodeVisitor):
             for expression in [*node.args.defaults, *node.args.kw_defaults]:
                 if expression:
                     self.visit(expression)
-            for arg in ast.walk(node.args):
-                if isinstance(arg, ast.arg):
-                    inner.bindings[arg.arg].append(None)
+            positional = [*node.args.posonlyargs, *node.args.args]
+            static = any(isinstance(d, ast.Name) and d.id == "staticmethod"
+                         or isinstance(d, ast.Attribute) and d.attr == "staticmethod"
+                         for d in node.decorator_list)
+            if kind == "Method" and positional and not static:
+                inner.receiver = positional[0].arg
+            for arg in [*positional, node.args.vararg, *node.args.kwonlyargs, node.args.kwarg]:
+                if arg:
+                    self.data_symbol(inner, arg.arg, "Parameter", arg)
                     if arg.annotation:
                         self.visit(arg.annotation)
             if node.returns:
@@ -168,19 +203,29 @@ class Collector(ast.NodeVisitor):
     def visit_Attribute(self, node):
         if isinstance(node.ctx, ast.Load):
             self.reads.append((self.scope, node))
+        elif isinstance(node.ctx, ast.Store) and self.is_receiver(node):
+            self.attribute_stores.append((self.scope, node))
         self.visit(node.value)
+
+    def is_receiver(self, node):
+        return isinstance(node.value, ast.Name) and node.value.id == self.scope.receiver
 
     def visit_Name(self, node):
         if isinstance(node.ctx, ast.Load):
             self.reads.append((self.scope, node))
-        elif isinstance(node.ctx, (ast.Store, ast.Del)):
+        elif isinstance(node.ctx, ast.Store):
+            if node.id == self.scope.receiver:
+                self.scope.receiver_rebound = True
+            kind = "Attribute" if self.scope.kind == "Class" else "Variable"
+            self.data_symbol(self.scope, node.id, kind, node)
+        elif isinstance(node.ctx, ast.Del):
             self.bind(node.id)
 
     def assignment(self, node, targets):
         for target in targets:
             if (self.scope.kind == "File" and isinstance(target, ast.Name)
                     and target.id.isupper()):
-                self.declare(target.id, "Constant", node)
+                self.data_symbol(self.scope, target.id, "Constant", node)
             else:
                 self.visit(target)
         if node.value:
@@ -192,6 +237,11 @@ class Collector(ast.NodeVisitor):
     def visit_AnnAssign(self, node):
         self.assignment(node, [node.target])
         self.visit(node.annotation)
+
+    def visit_AugAssign(self, node):
+        if isinstance(node.target, (ast.Name, ast.Attribute)):
+            self.reads.append((self.scope, node.target))
+        self.assignment(node, [node.target])
 
     def visit_ExceptHandler(self, node):
         if node.name:
@@ -211,6 +261,7 @@ class Collector(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Global(self, node):
+        self.scope.external_names.update(node.names)
         for name in node.names:
             scope = self.scope
             while scope:
@@ -268,6 +319,9 @@ class Resolver:
                 while scope and scope.kind == "Class":
                     scope = scope.parent
         elif isinstance(node, ast.Attribute):
+            if (isinstance(node.value, ast.Name) and node.value.id == scope.receiver
+                    and not scope.receiver_rebound):
+                return scope.parent.data.get(node.attr)
             parts = []
             base = node
             while isinstance(base, ast.Attribute):
@@ -287,7 +341,7 @@ class Resolver:
                     while owner and owner.kind == "Class":
                         owner = owner.parent
             target = self.expression(scope, node.value)
-            if target:
+            if target and target.kind in {"File", "Class"}:
                 return self.member(target, node.attr, set())
         return None
 
@@ -327,6 +381,9 @@ def extract(root):
         modules[module].append(scope)
         collector = Collector(graph, scope, module if package_init else ".".join(parts[:-1]))
         collector.visit(tree)
+        for method, attr in collector.attribute_stores:
+            if not method.receiver_rebound:
+                collector.data_symbol(method.parent, attr.attr, "Attribute", attr)
         collectors.append(collector)
         stats["symbols"] += collector.count
     resolver = Resolver(modules)
@@ -341,7 +398,7 @@ def extract(root):
                 graph.add((subclass.key, KG.inheritsFrom, superclass.key))
         for scope, node in collector.reads:
             target = resolver.expression(scope, node)
-            if target and target.kind == "Constant":
+            if target and target.kind in DATA_KINDS:
                 site = identifier("read", scope.path, f"{node.lineno}.{node.col_offset}-{node.end_lineno}.{node.end_col_offset}")
                 graph.add((scope.key, KG.reads, target.key))
                 graph.add((site, RDF.type, KG.ReadSite))

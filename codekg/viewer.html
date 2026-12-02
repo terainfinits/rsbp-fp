@@ -2,14 +2,32 @@
 <html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>CodeKG · Graf workspace</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#172823;font:15px "Segoe UI",sans-serif}header{padding:22px 4vw;background:#15382f;color:white;display:flex;align-items:baseline;gap:18px}h1{font-size:24px;margin:0}main{padding:24px 4vw}nav,.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}label{display:grid;gap:4px;font-size:13px}input,select,button{padding:8px 10px;border:1px solid #84978d;border-radius:5px;background:white;color:inherit;font:inherit}button{cursor:pointer}button:hover,button:focus{background:#d9f1db}.layout{margin-top:18px;display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:18px}#canvas,aside{border:1px solid #bdc8bd;background:#fff;border-radius:7px;padding:12px}#canvas{overflow:auto;max-height:70vh;background-color:#fdfdf8}aside{overflow-wrap:anywhere}h2{font-size:18px}#results button,#relations button{display:block;text-align:left;margin:5px 0;max-width:100%}#results{max-height:180px;overflow:auto}svg text{font:13px "Segoe UI",sans-serif;pointer-events:none}.node,.edge{cursor:pointer}.edge:hover path{stroke:#b45417;stroke-width:4}.node:focus rect,.node:hover rect{stroke-width:3}#status{color:#506058}@media(max-width:740px){.layout{grid-template-columns:1fr}}
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#172823;font:15px "Segoe UI",sans-serif}header{padding:22px 4vw;background:#15382f;color:white;display:flex;align-items:baseline;gap:18px}h1{font-size:24px;margin:0}main{padding:24px 4vw}nav,.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}label{display:grid;gap:4px;font-size:13px}input,select,button{padding:8px 10px;border:1px solid #84978d;border-radius:5px;background:white;color:inherit;font:inherit}button{cursor:pointer}button:hover,button:focus{background:#d9f1db}.layout{margin-top:18px;display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:18px}#canvas,aside{border:1px solid #bdc8bd;background:#fff;border-radius:7px;padding:12px}#canvas{overflow:auto;max-height:70vh;background-color:#fdfdf8}aside{overflow-wrap:anywhere}h2{font-size:18px}#results button,#relations button{display:block;text-align:left;margin:5px 0;max-width:100%}#results{max-height:180px;overflow:auto}svg text{font:13px "Segoe UI",sans-serif;pointer-events:none}.node,.edge{cursor:pointer}.edge:hover path{stroke:#b45417;stroke-width:4}.node .body{fill:#fafbf9;stroke:#788a80}.node.selected .body{stroke:#244739;stroke-width:3}
+.node:focus-visible{outline:2px solid #2059a3;outline-offset:3px}.node:hover .body{stroke:#244739}
+.kind-code,.node .code{font:bold 12px "Segoe UI",sans-serif;color:#203029;fill:#203029}
+.kind-code{width:25px;line-height:20px;text-align:center;border-radius:4px}#status{color:#506058}@media(max-width:740px){.layout{grid-template-columns:1fr}}
 #kinds{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0;border:1px solid #84978d;border-radius:5px}
 #kinds legend{font-size:13px}#kinds label{display:flex;align-items:center;gap:4px;cursor:pointer}
+</style>
+<style>
+#sparql{margin-top:16px}#sparql textarea{box-sizing:border-box;width:100%;padding:8px;font:14px Consolas,monospace}#query-results{overflow:auto;max-height:40vh}#query-results table{border-collapse:collapse}#query-results th,#query-results td{text-align:left;padding:5px 10px;border:1px solid #bdc8bd}#query-results button{padding:3px 6px}
 </style>
 <header><h1>CodeKG</h1><span>Graf workspace</span></header>
 <main><nav><label>Cari simbol atau path<input id="search" type="search" placeholder="verify_token"></label>
 <fieldset id="kinds"><legend>Tipe simpul</legend></fieldset>
 <label>Tampilan<select id="mode"><option>3D</option><option>2D</option></select></label><button id="home">Struktur workspace</button></nav><p id="hint">Seret ruang kosong untuk memutar graf. Gunakan roda mouse untuk zoom.</p><div id="results"></div>
+<details id="sparql"><summary>Kueri SPARQL</summary>
+<p id="offline">Untuk menjalankan kueri, jalankan <code>codekg serve --root &lt;folder-proyek&gt;</code> lalu buka URL yang ditampilkan.</p>
+<form id="query-form" hidden><label>SPARQL SELECT<textarea id="query" rows="9" spellcheck="false"># Method mana yang membaca atribut matrix, dan di baris berapa?
+SELECT ?kelas ?method ?atribut ?path ?baris WHERE {
+  ?kelas a kg:Class ; kg:declares ?atribut, ?method .
+  ?atribut a kg:Attribute ; kg:name "matrix" .
+  ?method a kg:Method .
+  ?bukti a kg:ReadSite ; kg:reader ?method ; kg:target ?atribut ;
+         kg:path ?path ; kg:line ?baris .
+}
+ORDER BY ?path ?baris</textarea></label><button id="run">Jalankan</button></form>
+<p id="query-status" role="status"></p><div id="query-results"></div></details>
 <div class="layout"><section id="canvas" aria-label="Graf berarah"></section><aside><h2 id="heading">Struktur workspace</h2><p id="detail">Pilih simpul untuk melihat tetangga dan relasinya.</p><div id="relations"></div><p id="status"></p></aside></div></main>
 <script id="graph-data" type="application/json">__DATA__</script><script>
 const $ = id => document.getElementById(id);
@@ -24,6 +42,44 @@ function svg(tag,attrs,parent){
   const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
   parent.append(el);return el;
+}
+const kinds={
+  Folder:{code:'D',color:'#eedda8'}, File:{code:'Fi',color:'#d9e2eb'},
+  Class:{code:'C',color:'#e5d7ef'}, Function:{code:'Fn',color:'#cfe4fa'},
+  Method:{code:'M',color:'#c8e7de'}, Constant:{code:'K',color:'#f6dbbc'},
+  Variable:{code:'V',color:'#f5e8ae'}, Parameter:{code:'P',color:'#e5dcfa'},
+  Attribute:{code:'A',color:'#f8d6dc'}
+};
+const measure=document.createElement('canvas').getContext('2d');
+measure.font='13px "Segoe UI",sans-serif';
+function drawNode(parent,n,flat){
+  const {code,color}=kinds[n.kind];
+  const full=n.label+' ('+n.kind+')';
+  const maxWidth=flat?185:200;
+  let name=n.name;
+  const inset=36, padding=8;
+  const available=maxWidth-inset-padding;
+  if(measure.measureText(name).width>available){
+    const chars=Array.from(name);
+    while(chars.length && measure.measureText(chars.join('')+'…').width>available)chars.pop();
+    name=chars.join('')+'…';
+  }
+  const w=flat?maxWidth:Math.ceil(inset+measure.measureText(name).width+padding);
+  const g=svg('g',{class:n.id===focus?'node selected':'node',tabindex:0,role:'button','aria-label':full},parent);
+  svg('title',{},g).textContent=full;
+  svg('rect',{class:'body',x:-w/2,y:-14,width:w,height:28,rx:5},g);
+  svg('rect',{x:5-w/2,y:-10,width:25,height:20,rx:4,fill:color},g);
+  svg('text',{class:'code',x:17.5-w/2,y:4,'text-anchor':'middle'},g).textContent=code;
+  svg('text',{x:inset-w/2,y:4},g).textContent=name;
+  g.onclick=()=>choose(n.id);
+  g.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      choose(n.id);
+      $('canvas').querySelector('.selected').focus();
+    }
+  };
+  return {id:n.id,g,w};
 }
 function evidence(edge){
   const a=byId.get(edge.source), b=byId.get(edge.target);
@@ -52,18 +108,14 @@ function drawFlat(visible,edges,links){
     const forward=tx>x, a=x+(forward?185:0),b=tx+(forward?0:185);
     const g=svg('g',{class:'edge'},chart);
     const mid=(a+b)/2;
-    const path=edge.source===edge.target?'M '+(x+155)+' '+y+' q 15 -30 30 0':'M '+a+' '+(y+20)+' C '+mid+' '+(y+20)+' '+mid+' '+(ty+20)+' '+b+' '+(ty+20);
+    const path=edge.source===edge.target?'M '+(x+130)+' '+(y+6)+' q 15 -30 30 0':'M '+a+' '+(y+20)+' C '+mid+' '+(y+20)+' '+mid+' '+(ty+20)+' '+b+' '+(ty+20);
     svg('path',{d:path,fill:'none',stroke:'#739080','marker-end':'url(#arrow)'},g);
     svg('title',{},g).textContent=edge.rel;g.onclick=()=>evidence(edge);
   }
   for(const n of visible){
     const [x,y]=positions.get(n.id);
-    const g=svg('g',{class:'node',tabindex:0,role:'button','aria-label':n.label},chart);
-    svg('rect',{x,y,width:185,height:42,rx:5,fill:n.id===focus?'#c9e9cc':n.kind==='Folder'?'#ede8ce':'#edf3ef',stroke:'#708879'},g);
-    svg('text',{x:x+8,y:y+16},g).textContent=n.name.length>23?n.name.slice(0,22)+'…':n.name;
-    svg('text',{x:x+8,y:y+33,fill:'#537160'},g).textContent=n.kind;
-    svg('title',{},g).textContent=n.label;g.onclick=()=>choose(n.id);
-    g.onkeydown=e=>{if(e.key==='Enter')choose(n.id);};
+    const {g,w}=drawNode(chart,n,true);
+    g.setAttribute('transform','translate('+(x+w/2)+' '+(y+20)+')');
   }
 }
 let yaw=0, pitch=0, zoom=1;
@@ -88,16 +140,7 @@ function drawSpace(nodes,edges){
     line.onclick=()=>evidence(edge);
     return {edge,line};
   });
-  const labels=nodes.map(n=>{
-    const g=svg('g',{class:'node',tabindex:0,role:'button','aria-label':n.label},scene);
-    const w=Math.min(190,Math.max(66,n.name.length*8+16));
-    svg('rect',{x:-w/2,y:-14,width:w,height:28,rx:8,fill:n.id===focus?'#bedfc0':'#edf3ef',stroke:'#678675'},g);
-    svg('text',{'text-anchor':'middle',y:4},g).textContent=n.name.length>21?n.name.slice(0,20)+'…':n.name;
-    svg('title',{},g).textContent=n.label;
-    g.onclick=()=>choose(n.id);
-    g.onkeydown=e=>{if(e.key==='Enter')choose(n.id);};
-    return {id:n.id,g,w};
-  });
+  const labels=nodes.map(n=>drawNode(scene,n,false));
   function paint(){
     const points=new Map();
     for(const {id,w} of labels){
@@ -110,8 +153,8 @@ function drawSpace(nodes,edges){
     for(const {edge,line} of lines){
       const a=points.get(edge.source), b=points.get(edge.target);
       const dx=b.x-a.x,dy=b.y-a.y;
-      const stop=Math.min(0.85, b.scale/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/14,0.001));
-      line.setAttribute('d',a===b?'M '+a.x+' '+a.y+' q 65 -55 0 -14':'M '+a.x+' '+a.y+' L '+(b.x-dx*stop)+' '+(b.y-dy*stop));
+      const stop=b.scale/Math.max(Math.abs(dx)/(b.w/2),Math.abs(dy)/14,0.001);
+      line.setAttribute('d',a===b?'M '+a.x+' '+a.y+' q '+(a.w*a.scale)+' '+(-55*a.scale)+' 0 '+(-14*a.scale):'M '+a.x+' '+a.y+' L '+(b.x-dx*stop)+' '+(b.y-dy*stop));
     }
     labels.sort((a,b)=>points.get(a.id).depth-points.get(b.id).depth);
     for(const {id,g} of labels){
@@ -136,6 +179,10 @@ function drawSpace(nodes,edges){
   },{passive:false});
   paint();
 }
+function nodeLabel(id){
+  const n=byId.get(id);
+  return kinds[n.kind].code+' '+n.name;
+}
 function draw(){
   const term=$('search').value.toLowerCase();
   const matches=data.nodes.filter(n=>(!selectedKinds.size||selectedKinds.has(n.kind))&&
@@ -156,7 +203,7 @@ function draw(){
   $('detail').textContent=current?current.path+(current.line?':'+current.line:''):'Pilih simpul untuk melihat tetangga dan relasinya.';
   $('status').textContent=visible.length+' simpul · '+edges.length+' relasi';
   $('relations').replaceChildren();
-  if(current)for(const edge of edges)button($('relations'),byId.get(edge.source).name+' → '+edge.rel+' → '+byId.get(edge.target).name,()=>evidence(edge));
+  if(current)for(const edge of edges)button($('relations'),nodeLabel(edge.source)+' → '+edge.rel+' → '+nodeLabel(edge.target),()=>evidence(edge));
 }
 for(const kind of [...new Set(data.nodes.map(n=>n.kind))].sort()){
   const label=document.createElement('label');
@@ -168,15 +215,63 @@ for(const kind of [...new Set(data.nodes.map(n=>n.kind))].sort()){
     if(focus&&selectedKinds.size&&!selectedKinds.has(byId.get(focus).kind))focus=null;
     draw();
   };
-  label.append(box,kind);
+  const badge=document.createElement('span');
+  badge.className='kind-code';
+  badge.style.backgroundColor=kinds[kind].color;
+  badge.textContent=kinds[kind].code;
+  label.append(box,badge,' '+kind);
   $('kinds').append(label);
 }
 $('mode').onchange=draw;
 $('search').oninput=()=>{focus=null;draw();};
-$('home').onclick=()=>{
+function clearKinds(){
   selectedKinds.clear();
   for(const box of $('kinds').querySelectorAll('input'))box.checked=false;
+}
+$('home').onclick=()=>{
+  clearKinds();
   choose(null);
 };
+function showQueryResults({head,results}){
+  const table=document.createElement('table');
+  const header=table.createTHead().insertRow();
+  for(const name of head.vars){
+    const th=document.createElement('th');th.textContent='?'+name;header.append(th);
+  }
+  const body=table.createTBody();
+  for(const binding of results.bindings){
+    const row=body.insertRow();
+    for(const name of head.vars){
+      const cell=row.insertCell(), term=binding[name];
+      if(!term)continue;
+      const node=term.type==='uri'&&byId.get(term.value);
+      if(node)button(cell,node.label,()=>{
+        if(selectedKinds.size&&!selectedKinds.has(node.kind))clearKinds();
+        choose(node.id);
+      });
+      else cell.textContent=term.value;
+    }
+  }
+  $('query-results').replaceChildren(table);
+  $('query-status').textContent=results.bindings.length+' hasil';
+}
+if(__LIVE__){
+  $('offline').hidden=true;
+  $('query-form').hidden=false;
+  $('query-form').onsubmit=async event=>{
+    event.preventDefault();
+    $('run').disabled=true;
+    $('query-results').replaceChildren();
+    $('query-status').textContent='Menjalankan kueri…';
+    try{
+      const response=await fetch('/api/query',{method:'POST',
+        headers:{'Content-Type':'application/sparql-query'},body:$('query').value});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||response.statusText);
+      showQueryResults(result);
+    }catch(error){$('query-status').textContent='Kueri gagal: '+error.message;}
+    finally{$('run').disabled=false;}
+  };
+}
 draw();
 </script></html>

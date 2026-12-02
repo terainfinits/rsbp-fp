@@ -32,7 +32,13 @@ git clone https://github.com/yangshun/2048-python.git game-2048
 ```
 & $kg build game-2048
 ```
-Cek graf
+Coba SPARQL pada graf 2048
+```powershell
+& $kg serve --root game-2048
+```
+Buka URL localhost yang dicetak di terminal. Buka **Kueri SPARQL**, lalu klik **Jalankan**. Kueri awal mencari method yang membaca atribut `matrix` dan menunjukkan file serta nomor baris setiap pembacaan. Klik nama method atau atribut di tabel untuk memfokuskan graf. Anda dapat mengedit kueri untuk menelusuri seluruh indeks, termasuk saat filter visual aktif. Hentikan server dengan Ctrl+C. Setelah mengubah sumber, jalankan `build` lalu mulai ulang server untuk memuat indeks baru.
+
+Buka graf offline untuk menelusuri tetangga
 ```
 start game-2048/codekg-out/graph.html
 ```
@@ -98,6 +104,7 @@ Di HTML, klik file `service.py` untuk membuka deklarasinya, atau cari `verify_to
 | `members <id>` | Isi langsung folder atau deklarasi langsung file, class, maupun fungsi. |
 | `callers <id>`, `callees <id>` | Satu baris hasil per lokasi panggilan langsung. `line` dan `endLine` menunjuk definisi simbol hasil. `sitePath` dan `siteLine` menunjuk ekspresi panggilannya. |
 | `query <file.rq>` | Hasil SPARQL SELECT atas indeks lokal sebagai array objek JSON. Setiap objek memakai nama variabel SELECT sebagai kunci. |
+| `serve --root <folder>` | Viewer interaktif dengan editor SPARQL SELECT. Server memakai port lokal yang tersedia, atau port yang diberikan melalui `--port`. |
 
 Hasil tersedia sebagai JSON pada stdout. Kesalahan perintah dikirim ke stderr dengan status keluar berbeda dari nol. Nomor baris dimulai dari 1. `siteColumn` mengikuti offset byte UTF-8 AST Python yang dimulai dari 0. Contoh petunjuk untuk loop agen ada di [demo/AGENTS.md](demo/AGENTS.md). Setelah mengedit, menghapus, atau mengganti nama simbol, jalankan build ulang sebelum kueri berikutnya.
 
@@ -105,7 +112,7 @@ Hasil tersedia sebagai JSON pada stdout. Kesalahan perintah dikirim ke stderr de
 
 Inventarisasi mengikuti aturan `.gitignore` bertingkat di bawah root pemindaian dan melewati symlink, virtual environment, cache, serta folder hasil. Semua file yang lolos mendapat simpul. Lintasan AST pertama mengumpulkan lingkup dan deklarasi. Lintasan kedua mencocokkan impor, pewarisan, serta target panggilan. RDFLib menyimpan fakta dan menjalankan kueri. HTML dibuat dari graf RDF yang sama.
 
-Kosakata ada di namespace `urn:codekg:vocab:`. Tipe entitasnya adalah `Folder`, `File`, `Class`, `Function`, `Method`, dan `Constant`. `Method` merupakan subkelas `Function` dalam skema. `Constant` mewakili deklarasi tingkat modul dengan konvensi nama huruf kapital. Identitas entitas berasal dari jenis, path relatif, dan nama dalam lingkupnya. Penambahan baris kosong mempertahankan ID simbol. Setiap lokasi pemanggilan memiliki simpul bukti tersendiri bertipe `CallSite`.
+Kosakata ada di namespace `urn:codekg:vocab:`. Tipe entitasnya adalah `Folder`, `File`, `Class`, `Function`, `Method`, `Constant`, `Variable`, `Parameter`, dan `Attribute`. `Method` merupakan subkelas `Function` dalam skema. `Constant` mewakili deklarasi tingkat modul dengan konvensi nama huruf kapital. Viewer menandai variabel modul atau lokal dengan **V**, parameter fungsi atau method dengan **P**, dan atribut kelas atau instance dengan **A**. Penugasan ulang memakai simpul yang sama dalam lingkup pemiliknya. Penambahan baris kosong mempertahankan ID simbol. Setiap lokasi pemanggilan memiliki simpul bukti tersendiri bertipe `CallSite`.
 
 | Relasi | Makna A → B |
 |---|---|
@@ -114,6 +121,7 @@ Kosakata ada di namespace `urn:codekg:vocab:`. Tipe entitasnya adalah `Folder`, 
 | `imports` | Lingkup A mengimpor modul internal yang direpresentasikan file B. |
 | `inheritsFrom` | Class A mencantumkan class internal B sebagai basis yang dapat diidentifikasi. |
 | `calls` | Dalam lingkup A terdapat ekspresi pemanggilan dengan target statis B. Panggilan konstruktor menunjuk class. |
+| `reads` | Lingkup A membaca variabel, parameter, atribut, atau konstanta B. Setiap `ReadSite` mencatat pembaca, target, path, baris, dan kolom. |
 
 Satu triple nyata dari demo, ditulis kembali dengan prefiks yang sama:
 

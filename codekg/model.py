@@ -3,7 +3,8 @@ from urllib.parse import quote
 from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
 
 KG = Namespace("urn:codekg:vocab:")
-KINDS = ("Folder", "File", "Class", "Function", "Method", "Constant")
+DATA_KINDS = ("Variable", "Parameter", "Attribute", "Constant")
+KINDS = ("Folder", "File", "Class", "Function", "Method", *DATA_KINDS)
 RELATIONS = ("contains", "declares", "imports", "inheritsFrom", "calls", "reads")
 
 

@@ -5,12 +5,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from rdflib import Graph, Literal, RDF, URIRef
-from rdflib.plugins.sparql import prepareQuery
+from pyparsing import ParseResults
+from rdflib.plugins.sparql.algebra import translateQuery
+from rdflib.plugins.sparql.parser import parseQuery
 from rdflib.plugins.sparql.parserutils import CompValue
 
 from .extract import extract
 from .model import KG, KINDS
 from .view import render
+from .server import serve
 
 FIELDS = """?id a ?type ; kg:path ?path ; kg:name ?name ; kg:qualified ?qualified .
 OPTIONAL { ?id kg:line ?line ; kg:endLine ?endLine }
@@ -24,9 +27,9 @@ def rows(graph, query, **bindings):
              for k, v in row.asdict().items()} for row in result]
 
 
-def local_select(filename):
-    prepared = prepareQuery(filename.read_text(encoding="utf-8-sig"), initNs={"kg": KG})
-    if prepared.algebra.name != "SelectQuery":
+def local_select(text):
+    parsed = parseQuery(text)
+    if parsed[1].name != "SelectQuery":
         raise ValueError("Gunakan kueri SELECT.")
     def inspect(value):
         if isinstance(value, CompValue):
@@ -34,16 +37,16 @@ def local_select(filename):
                 raise ValueError("Gunakan dataset lokal tanpa SERVICE atau FROM.")
             for item in value.values():
                 inspect(item)
-        elif isinstance(value, (tuple, list)):
+        elif isinstance(value, (tuple, list, ParseResults)):
             for item in value:
                 inspect(item)
-    inspect(prepared.algebra)
-    return prepared
+    inspect(parsed)
+    return translateQuery(parsed, initNs={"kg": KG})
 
 
 def search(graph, command, argument):
     if command == "query":
-        return rows(graph, local_select(Path(argument)))
+        return rows(graph, local_select(Path(argument).read_text(encoding="utf-8-sig")))
     if command == "find":
         body = FIELDS + """
         BIND(LCASE(STR(?term)) AS ?needle)
@@ -70,6 +73,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="codekg")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build").add_argument("root", type=Path)
+    server = sub.add_parser("serve")
+    server.add_argument("--root", type=Path, default=Path.cwd())
+    server.add_argument("--port", type=int, default=0)
     for name in ("find", "callers", "callees", "members", "query"):
         action = sub.add_parser(name)
         action.add_argument("argument")
@@ -91,6 +97,9 @@ def main(argv=None):
             if not index.is_file():
                 raise ValueError(f'Indeks belum tersedia. Jalankan codekg build "{output.parent}".')
             graph = Graph().parse(index, format="turtle")
+            if args.command == "serve":
+                serve(graph, args.port, local_select)
+                return 0
             result = search(graph, args.command, args.argument)
         print(json.dumps(result, indent=2, ensure_ascii=True))
         return 0

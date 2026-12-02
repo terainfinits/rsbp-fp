@@ -7,7 +7,7 @@ from rdflib import RDF
 from .model import KG, KINDS, RELATIONS
 
 
-def render(graph):
+def render(graph, live=False):
     nodes = []
     for kind in KINDS:
         for key in graph.subjects(RDF.type, KG[kind]):
@@ -33,4 +33,5 @@ def render(graph):
     data = dict(nodes=sorted(nodes, key=lambda row: row["id"]),
                 edges=sorted(edges, key=lambda row: (row["source"], row["rel"], row["target"])))
     payload = json.dumps(data, ensure_ascii=True).replace("<", "\\u003c")
-    return files("codekg").joinpath("viewer.html").read_text(encoding="utf-8").replace("__DATA__", payload)
+    template = files("codekg").joinpath("viewer.html").read_text(encoding="utf-8")
+    return template.replace("__LIVE__", str(live).lower()).replace("__DATA__", payload)

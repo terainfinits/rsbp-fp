@@ -3,6 +3,8 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
+kg:Attribute a rdfs:Class .
+
 kg:CallSite a rdfs:Class .
 
 kg:Class a rdfs:Class .
@@ -18,7 +20,11 @@ kg:Function a rdfs:Class .
 kg:Method a rdfs:Class ;
     rdfs:subClassOf kg:Function .
 
+kg:Parameter a rdfs:Class .
+
 kg:ReadSite a rdfs:Class .
+
+kg:Variable a rdfs:Class .
 
 <urn:codekg:folder:.> a kg:Folder ;
     kg:contains <urn:codekg:file:AGENTS.md>,
@@ -28,6 +34,62 @@ kg:ReadSite a rdfs:Class .
     kg:name "demo" ;
     kg:path "." ;
     kg:qualified "." .
+
+<urn:codekg:read:app/service.py:10.13-10.18> a kg:ReadSite ;
+    kg:column 13 ;
+    kg:line 10 ;
+    kg:path "app/service.py" ;
+    kg:reader <urn:codekg:symbol:app/service.py:login> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:token> .
+
+<urn:codekg:read:app/service.py:12.17-12.23> a kg:ReadSite ;
+    kg:column 17 ;
+    kg:line 12 ;
+    kg:path "app/service.py" ;
+    kg:reader <urn:codekg:symbol:app/service.py:login> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:backup> .
+
+<urn:codekg:read:app/service.py:16.11-16.19> a kg:ReadSite ;
+    kg:column 11 ;
+    kg:line 16 ;
+    kg:path "app/service.py" ;
+    kg:reader <urn:codekg:symbol:app/service.py:dispatch> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:handlers> .
+
+<urn:codekg:read:app/service.py:16.20-16.26> a kg:ReadSite ;
+    kg:column 20 ;
+    kg:line 16 ;
+    kg:path "app/service.py" ;
+    kg:reader <urn:codekg:symbol:app/service.py:dispatch> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:action> .
+
+<urn:codekg:read:app/service.py:16.28-16.33> a kg:ReadSite ;
+    kg:column 28 ;
+    kg:line 16 ;
+    kg:path "app/service.py" ;
+    kg:reader <urn:codekg:symbol:app/service.py:dispatch> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:token> .
+
+<urn:codekg:read:app/service.py:6.21-6.26> a kg:ReadSite ;
+    kg:column 21 ;
+    kg:line 6 ;
+    kg:path "app/service.py" ;
+    kg:reader <urn:codekg:symbol:app/service.py:SessionStore.save> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3ASessionStore.save:token> .
+
+<urn:codekg:read:auth/tokens.py:10.15-10.20> a kg:ReadSite ;
+    kg:column 15 ;
+    kg:line 10 ;
+    kg:path "auth/tokens.py" ;
+    kg:reader <urn:codekg:symbol:auth/tokens.py:TokenStore.save> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3ATokenStore.save:token> .
+
+<urn:codekg:read:auth/tokens.py:5.11-5.16> a kg:ReadSite ;
+    kg:column 11 ;
+    kg:line 5 ;
+    kg:path "auth/tokens.py" ;
+    kg:reader <urn:codekg:symbol:auth/tokens.py:verify_token> ;
+    kg:target <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3Averify_token:token> .
 
 <urn:codekg:read:auth/tokens.py:5.20-5.30> a kg:ReadSite ;
     kg:column 20 ;
@@ -105,6 +167,20 @@ kg:status a rdf:Property .
 
 kg:target a rdf:Property .
 
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3ASessionStore.save:self> a kg:Parameter ;
+    kg:endLine 5 ;
+    kg:line 5 ;
+    kg:name "self" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.SessionStore.save.self" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3ATokenStore.save:self> a kg:Parameter ;
+    kg:endLine 9 ;
+    kg:line 9 ;
+    kg:name "self" ;
+    kg:path "auth/tokens.py" ;
+    kg:qualified "auth.tokens.TokenStore.save.self" .
+
 <urn:codekg:file:AGENTS.md> a kg:File ;
     kg:name "AGENTS.md" ;
     kg:path "AGENTS.md" ;
@@ -157,13 +233,6 @@ kg:target a rdf:Property .
     kg:path "app/service.py" ;
     kg:qualified "app.service.SessionStore" .
 
-<urn:codekg:symbol:auth/tokens.py:TokenStore.save> a kg:Method ;
-    kg:endLine 10 ;
-    kg:line 9 ;
-    kg:name "save" ;
-    kg:path "auth/tokens.py" ;
-    kg:qualified "auth.tokens.TokenStore.save" .
-
 <urn:codekg:file:auth/tokens.py> a kg:File ;
     kg:declares <urn:codekg:symbol:auth/tokens.py:TOKEN_DEMO>,
         <urn:codekg:symbol:auth/tokens.py:TokenStore>,
@@ -171,21 +240,6 @@ kg:target a rdf:Property .
     kg:name "tokens.py" ;
     kg:path "auth/tokens.py" ;
     kg:qualified "auth/tokens.py" .
-
-<urn:codekg:symbol:app/service.py:SessionStore.save> a kg:Method ;
-    kg:calls <urn:codekg:symbol:auth/tokens.py:verify_token> ;
-    kg:endLine 6 ;
-    kg:line 5 ;
-    kg:name "save" ;
-    kg:path "app/service.py" ;
-    kg:qualified "app.service.SessionStore.save" .
-
-<urn:codekg:symbol:app/service.py:dispatch> a kg:Function ;
-    kg:endLine 16 ;
-    kg:line 15 ;
-    kg:name "dispatch" ;
-    kg:path "app/service.py" ;
-    kg:qualified "app.service.dispatch" .
 
 <urn:codekg:symbol:auth/tokens.py:TokenStore> a kg:Class ;
     kg:declares <urn:codekg:symbol:auth/tokens.py:TokenStore.save> ;
@@ -195,13 +249,82 @@ kg:target a rdf:Property .
     kg:path "auth/tokens.py" ;
     kg:qualified "auth.tokens.TokenStore" .
 
-<urn:codekg:symbol:app/service.py:login> a kg:Function ;
-    kg:calls <urn:codekg:symbol:auth/tokens.py:verify_token> ;
-    kg:endLine 12 ;
+<urn:codekg:symbol:auth/tokens.py:TokenStore.save> a kg:Method ;
+    kg:declares <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3ATokenStore.save:self>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3ATokenStore.save:token> ;
+    kg:endLine 10 ;
     kg:line 9 ;
-    kg:name "login" ;
+    kg:name "save" ;
+    kg:path "auth/tokens.py" ;
+    kg:qualified "auth.tokens.TokenStore.save" ;
+    kg:reads <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3ATokenStore.save:token> .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3ASessionStore.save:token> a kg:Parameter ;
+    kg:endLine 5 ;
+    kg:line 5 ;
+    kg:name "token" ;
     kg:path "app/service.py" ;
-    kg:qualified "app.service.login" .
+    kg:qualified "app.service.SessionStore.save.token" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:action> a kg:Parameter ;
+    kg:endLine 15 ;
+    kg:line 15 ;
+    kg:name "action" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.dispatch.action" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:handlers> a kg:Parameter ;
+    kg:endLine 15 ;
+    kg:line 15 ;
+    kg:name "handlers" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.dispatch.handlers" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:token> a kg:Parameter ;
+    kg:endLine 15 ;
+    kg:line 15 ;
+    kg:name "token" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.dispatch.token" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:backup> a kg:Parameter ;
+    kg:endLine 9 ;
+    kg:line 9 ;
+    kg:name "backup" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.login.backup" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:token> a kg:Parameter ;
+    kg:endLine 9 ;
+    kg:line 9 ;
+    kg:name "token" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.login.token" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3ATokenStore.save:token> a kg:Parameter ;
+    kg:endLine 9 ;
+    kg:line 9 ;
+    kg:name "token" ;
+    kg:path "auth/tokens.py" ;
+    kg:qualified "auth.tokens.TokenStore.save.token" .
+
+<urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3Averify_token:token> a kg:Parameter ;
+    kg:endLine 4 ;
+    kg:line 4 ;
+    kg:name "token" ;
+    kg:path "auth/tokens.py" ;
+    kg:qualified "auth.tokens.verify_token.token" .
+
+<urn:codekg:symbol:app/service.py:SessionStore.save> a kg:Method ;
+    kg:calls <urn:codekg:symbol:auth/tokens.py:verify_token> ;
+    kg:declares <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3ASessionStore.save:self>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3ASessionStore.save:token> ;
+    kg:endLine 6 ;
+    kg:line 5 ;
+    kg:name "save" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.SessionStore.save" ;
+    kg:reads <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3ASessionStore.save:token> .
 
 <urn:codekg:symbol:auth/tokens.py:TOKEN_DEMO> a kg:Constant ;
     kg:endLine 1 ;
@@ -210,11 +333,38 @@ kg:target a rdf:Property .
     kg:path "auth/tokens.py" ;
     kg:qualified "auth.tokens.TOKEN_DEMO" .
 
+<urn:codekg:symbol:app/service.py:dispatch> a kg:Function ;
+    kg:declares <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:action>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:handlers>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:token> ;
+    kg:endLine 16 ;
+    kg:line 15 ;
+    kg:name "dispatch" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.dispatch" ;
+    kg:reads <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:action>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:handlers>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Adispatch:token> .
+
+<urn:codekg:symbol:app/service.py:login> a kg:Function ;
+    kg:calls <urn:codekg:symbol:auth/tokens.py:verify_token> ;
+    kg:declares <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:backup>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:token> ;
+    kg:endLine 12 ;
+    kg:line 9 ;
+    kg:name "login" ;
+    kg:path "app/service.py" ;
+    kg:qualified "app.service.login" ;
+    kg:reads <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:backup>,
+        <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aapp/service.py%3Alogin:token> .
+
 <urn:codekg:symbol:auth/tokens.py:verify_token> a kg:Function ;
+    kg:declares <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3Averify_token:token> ;
     kg:endLine 5 ;
     kg:line 4 ;
     kg:name "verify_token" ;
     kg:path "auth/tokens.py" ;
     kg:qualified "auth.tokens.verify_token" ;
-    kg:reads <urn:codekg:symbol:auth/tokens.py:TOKEN_DEMO> .
+    kg:reads <urn:codekg:data:urn%3Acodekg%3Asymbol%3Aauth/tokens.py%3Averify_token:token>,
+        <urn:codekg:symbol:auth/tokens.py:TOKEN_DEMO> .
 

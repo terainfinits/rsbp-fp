@@ -34,10 +34,10 @@ class Demo(unittest.TestCase):
 
     def test_demo(self):
         stats = self.invoke("build", ".")
-        self.assertEqual((stats["symbols"], stats["resolved"], stats["unresolved"]), (8, 3, 1))
+        self.assertEqual((stats["symbols"], stats["resolved"], stats["unresolved"]), (18, 3, 1))
         self.assertEqual(stats["errors"], [])
         saves = self.invoke("find", "save", "--root", self.root)
-        self.assertEqual({n["qualified"] for n in saves},
+        self.assertEqual({n["qualified"] for n in saves if n["name"] == "save"},
                          {"app.service.SessionStore.save", "auth.tokens.TokenStore.save"})
         self.assertEqual(self.invoke("find", "settings.json")[0]["kind"], "File")
         verify = self.invoke("find", "verify_token")[0]["id"]
